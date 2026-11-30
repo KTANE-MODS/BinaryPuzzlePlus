@@ -1,5 +1,8 @@
-﻿using System.Collections.Generic;
+﻿using KModkit;
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine;
 
 public class BinaryPuzzlePlus : MonoBehaviour
@@ -155,7 +158,6 @@ public class BinaryPuzzlePlus : MonoBehaviour
         }
 
         distinctRows = modConfig.Settings.DistinctRows;
-
         PuzzleGenerator.Size = size;
         PuzzleGenerator.DistinctRows = distinctRows;
     }
@@ -330,5 +332,96 @@ public class BinaryPuzzlePlus : MonoBehaviour
         Debug.Log($"[Binary Puzzle Plus #{ModuleId}] {message}");
     }
 
-    
+#pragma warning disable 414
+    private readonly string TwitchHelpMessage = "!{0} A1 [toggle a square] | !{0} row 4 011001 [change an entire row] | !{0} col C 101001 [change an entire column] | !{0} solve 100101001011010110110100101001011010 [give a full solution] | !{0} reset";
+#pragma warning restore 414
+
+    private const RegexOptions Opts = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+    private KMSelectable[] ProcessTwitchCommand(string command)
+    {
+        command = command.Trim();
+        Match m;
+
+        //Toggle one or more squares: "A1", "B2 C3", "A10, J10"
+        if ((m = Regex.Match(command, @"^([A-Z]\d{1,2}(?:[\s,;]+[A-Z]\d{1,2})*)$", Opts)).Success)
+        {
+            var arr = m.Groups[1].Value.Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+            var list = new List<KMSelectable>();
+            foreach (string item in arr)
+            {
+                int col = char.ToUpperInvariant(item[0]) - 'A';
+                int row = int.Parse(item.Substring(1)) - 1;
+                if (col < 0 || col >= size || row < 0 || row >= size)
+                    return null;
+                list.Add(buttons[col + size * row].Selectable);
+            }
+            return list.ToArray();
+        }
+
+        //Fill a row. "row 4 011001"
+        else if ((m = Regex.Match(command, @"^row\s+(\d+)\s+([01]+)$", Opts)).Success)
+        {
+            var row = int.Parse(m.Groups[1].Value) - 1;
+            string digits = m.Groups[2].Value;
+            return row < 0 || row >= size || digits.Length != size
+                ? null
+                // Loop through each cell within that row
+                //Keep presing the button until it matches the desired state
+                //Get a collection of how many timess each button needs to be pressed in order to match the desired state
+                //Flattn and return that collections of collections
+                : Enumerable.Range(0, size)
+                .SelectMany(col => TPButtonPresses(col, row, (CellState)(int.Parse("" + digits[col]) + 1)))
+                .ToArray();
+        }
+
+        //Fill a column. "col C 101001"
+        else if ((m = Regex.Match(command, @"^col(?:umn)?\s+([A-Z])\s+([01]+)$", Opts)).Success)
+        {
+            var col = char.ToUpperInvariant(m.Groups[1].Value[0]) - 'A';
+            string digits = m.Groups[2].Value;
+            return col < 0 || col >= size || digits.Length != size
+                ? null
+                : Enumerable.Range(0, size)
+                .SelectMany(row => TPButtonPresses(col, row, (CellState)(int.Parse("" + digits[row]) + 1)))
+                .ToArray();
+        }
+
+        //Full solution: "solve 1001..."
+        else if ((m = Regex.Match(command, @"^sol(?:ution|ve)?\s+([01]+)$", Opts)).Success)
+        {
+            string digits = m.Groups[1].Value;
+            if (digits.Length != size * size)
+                return null;
+
+            return Enumerable.Range(0, size)
+            .SelectMany(row => Enumerable.Range(0, size)
+                .SelectMany(col => TPButtonPresses(col, row, (CellState)(int.Parse("" + m.Groups[1].Value[col + size * row]) + 1))))
+            .ToArray();
+        }
+
+        //Reset
+        else if (Regex.IsMatch(command, @"^\s*reset\s*$", Opts))
+            return new[] { resetButton };
+
+        else return null;
+    }
+
+    /// <summary>
+    /// Figure out how many times a button needs to be pressed in order to cycle to the desired state
+    /// </summary>
+    /// <param name="col"></param>
+    /// <param name="row"></param>
+    /// <param name="desiredState"></param>
+    /// <returns></returns>
+    private IEnumerable<KMSelectable> TPButtonPresses(int col, int row, CellState desiredState)
+    {
+        int index = col + size * row;
+        Button b = buttons[index];
+        CellState currentState = b.Cell.state;
+        //check to see if the cell is given, if so then presses should be 0
+        int presses = givenPuzzle.Cells[index].state != CellState.Empty ? 0 : ((int)desiredState - (int)currentState + 3) % 3;
+        return Enumerable.Repeat(b.Selectable, presses);
+    }
+
+
 }
