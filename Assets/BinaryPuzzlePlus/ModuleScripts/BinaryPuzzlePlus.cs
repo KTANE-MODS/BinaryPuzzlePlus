@@ -1,5 +1,6 @@
 ﻿using KModkit;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -421,6 +422,18 @@ public class BinaryPuzzlePlus : MonoBehaviour
         //check to see if the cell is given, if so then presses should be 0
         int presses = givenPuzzle.Cells[index].state != CellState.Empty ? 0 : ((int)desiredState - (int)currentState + 3) % 3;
         return Enumerable.Repeat(b.Selectable, presses);
+    }
+
+    private IEnumerator TwitchHandleForcedSolve()
+    {
+        for (var i = 0; i < size * size; i++)
+        {
+            while (currentState.Cells[i].state != solution.Cells[i].state)
+            {
+                buttons[i].Selectable.OnInteract();
+                yield return new WaitForSeconds(.1f);
+            }
+        }
     }
 
 
