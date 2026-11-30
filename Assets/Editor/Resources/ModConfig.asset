@@ -14,7 +14,7 @@ MonoBehaviour:
   id: BinaryPuzzlePlus
   title: Binary Puzzle Plus
   author: 
-  description: Binary Puzzle, but withedges
+  description: Binary Puzzle, but with edges
   version: 
   outputFolder: build
   previewImage: {fileID: 0}

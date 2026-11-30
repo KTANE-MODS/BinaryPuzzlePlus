@@ -18,16 +18,14 @@ public class BinaryPuzzlePlus : MonoBehaviour
     private MeshRenderer resetButtonMeshRender;
     private List<Button> buttons;
     private KMBombModule Module;
+    private KMAudio Audio;
     private static int ModuleIdCounter = 1;
     private int ModuleId;
 
     [Header("Puzzle Settings")]
-    [Range(6, 10)]
     [Tooltip("The dimension of the puzzle. Must be between 6 and 10 and even.")]
-    [SerializeField]
     private int size;
     [Tooltip("If rows/columns should be distinct from one another")]
-    [SerializeField]
     private bool distinctRows;
 
     [Header("Button Materials")]
@@ -71,17 +69,18 @@ public class BinaryPuzzlePlus : MonoBehaviour
     void Awake()
     {
         ModuleId = ModuleIdCounter++;
-        
         Module = GetComponent<KMBombModule>();
-        
+        Audio = GetComponent<KMAudio>();
+
         resetButtonMeshRender = resetButton.GetComponent<MeshRenderer>();
         resetButtonMeshRender.sharedMaterial = yellowMaterial;
         
         ConfigureModSettings();
 
-        resetButton.AddInteractionPunch(.1f);
         resetButton.OnInteract += delegate ()
         {
+            Audio.PlayGameSoundAtTransform(KMSoundOverride.SoundEffect.ButtonPress, resetButton.transform);
+            resetButton.AddInteractionPunch(0.1f);
             ResetGrid();
             return false;
         };
@@ -89,8 +88,6 @@ public class BinaryPuzzlePlus : MonoBehaviour
 
     void Start()
     {
-        PuzzleGenerator.Size = size;
-        PuzzleGenerator.DistinctRows = distinctRows;
         solution = PuzzleGenerator.GenerateSolution();
         givenPuzzle = PuzzleGenerator.ReduceConstraints(solution);
 
@@ -105,29 +102,22 @@ public class BinaryPuzzlePlus : MonoBehaviour
             if (givenPuzzle.Cells[i].Up != null)
             {
                 solution.Cells[i].Up.Constraint = givenPuzzle.Cells[i].Up.Constraint;
-                
             }
-            
         }
-
         
         ConfigurePuzzleGrid();
         ResetGrid();
 
-
         //Make the button interactable
         KMSelectable parent = GetComponent<KMSelectable>();
-        
 
         foreach (var button in buttons)
         {
-            
             button.Selectable.Parent = parent;
-            
-
-            button.Selectable.AddInteractionPunch(.1f);
             button.Selectable.OnInteract += delegate ()
             {
+                Audio.PlayGameSoundAtTransform(KMSoundOverride.SoundEffect.ButtonPress, button.Selectable.transform);
+                button.Selectable.AddInteractionPunch(0.1f);
                 ButtonPress(button);
                 return false;
             };
@@ -135,11 +125,8 @@ public class BinaryPuzzlePlus : MonoBehaviour
 
         parent.Children = parent.Children.Concat(buttons.Select(b => b.Selectable)).ToArray();
         parent.UpdateChildrenProperly();
-        
 
-        Log("Puzzle Settings");
-        Log($"Size: {size}");
-        Log($"Distinct Rows: {distinctRows}");
+        Log($"Puzzle Settings\nSize: {size}\nDistinct Rows: {distinctRows}");
         Log("Solution\n" + solution.ToString());
         Log("Given\n" + givenPuzzle.ToString());
     }
@@ -147,10 +134,8 @@ public class BinaryPuzzlePlus : MonoBehaviour
     private void ConfigureModSettings()
     {
         var modConfig = new ModConfig<BinaryPuzzlePlusSettings>("BinaryPuzzlePlusSettings");
-        
         var defaultSetings = new BinaryPuzzlePlusSettings();
         
-
         modSettings = modConfig.Settings;
         
         modConfig.Settings = modSettings;
@@ -158,7 +143,7 @@ public class BinaryPuzzlePlus : MonoBehaviour
         Log($"Given mod settings\nSize: {modSettings.Size}\nDistinctRows: {modSettings.DistinctRows}");
 
         //Validate the values
-        if (modSettings.Size % 2 != 0 || (modSettings.Size < 6 && modSettings.Size > 10))
+        if (modSettings.Size % 2 != 0 || (modSettings.Size < 6 || modSettings.Size > 10))
         {
             Log($"Invalid mod setting size. Recieved: {modSettings.Size}. Using default value of {defaultSetings.Size}");
             size = defaultSetings.Size;
@@ -166,12 +151,13 @@ public class BinaryPuzzlePlus : MonoBehaviour
 
         else
         {
-            
             size = modConfig.Settings.Size;
         }
 
         distinctRows = modConfig.Settings.DistinctRows;
-        
+
+        PuzzleGenerator.Size = size;
+        PuzzleGenerator.DistinctRows = distinctRows;
     }
 
     /// <summary>
