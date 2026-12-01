@@ -8,6 +8,6 @@ public class BinaryPuzzlePlusSettings
 	public BinaryPuzzlePlusSettings()
 	{
 		Size = 6;
-		DistinctRows = false;
+		DistinctRows = true;
     }
 }
