@@ -353,7 +353,7 @@ public class BinaryPuzzlePlus : MonoBehaviour
                 int col = char.ToUpperInvariant(item[0]) - 'A';
                 int row = int.Parse(item.Substring(1)) - 1;
                 if (col < 0 || col >= size || row < 0 || row >= size)
-                    return null;
+                    throw new FormatException($"{item} is an invalid coordinate");
                 list.Add(buttons[col + size * row].Selectable);
             }
             return list.ToArray();
@@ -364,13 +364,15 @@ public class BinaryPuzzlePlus : MonoBehaviour
         {
             var row = int.Parse(m.Groups[1].Value) - 1;
             string digits = m.Groups[2].Value;
-            return row < 0 || row >= size || digits.Length != size
-                ? null
-                // Loop through each cell within that row
-                //Keep presing the button until it matches the desired state
-                //Get a collection of how many timess each button needs to be pressed in order to match the desired state
-                //Flattn and return that collections of collections
-                : Enumerable.Range(0, size)
+            if (row < 0 || row >= size)
+                throw new FormatException($"{row + 1} is an invalid row");
+            if (digits.Length != size)
+                throw new FormatException($"{digits} is not the right size. Given length of {digits.Length}");
+            // Loop through each cell within that row
+            //Keep presing the button until it matches the desired state
+            //Get a collection of how many timess each button needs to be pressed in order to match the desired state
+            //Flattn and return that collections of collections
+            return Enumerable.Range(0, size)
                 .SelectMany(col => TPButtonPresses(col, row, (CellState)(int.Parse("" + digits[col]) + 1)))
                 .ToArray();
         }
@@ -380,9 +382,11 @@ public class BinaryPuzzlePlus : MonoBehaviour
         {
             var col = char.ToUpperInvariant(m.Groups[1].Value[0]) - 'A';
             string digits = m.Groups[2].Value;
-            return col < 0 || col >= size || digits.Length != size
-                ? null
-                : Enumerable.Range(0, size)
+            if(col < 0 || col >= size)
+                throw new FormatException($"{m.Groups[1].Value[0]} is an invalid column");
+            if (digits.Length != size)
+                throw new FormatException($"{digits} is not the right size. Given length of {digits.Length}");
+            return Enumerable.Range(0, size)
                 .SelectMany(row => TPButtonPresses(col, row, (CellState)(int.Parse("" + digits[row]) + 1)))
                 .ToArray();
         }
@@ -392,7 +396,7 @@ public class BinaryPuzzlePlus : MonoBehaviour
         {
             string digits = m.Groups[1].Value;
             if (digits.Length != size * size)
-                return null;
+                throw new FormatException($"Don't have right amount of digits to give a soultion. Given {digits.Length}");
 
             return Enumerable.Range(0, size)
             .SelectMany(row => Enumerable.Range(0, size)
@@ -404,7 +408,7 @@ public class BinaryPuzzlePlus : MonoBehaviour
         else if (Regex.IsMatch(command, @"^\s*reset\s*$", Opts))
             return new[] { resetButton };
 
-        else return null;
+        else throw new FormatException($"Invalid command. \"{command}\""); ;
     }
 
     /// <summary>
@@ -435,6 +439,4 @@ public class BinaryPuzzlePlus : MonoBehaviour
             }
         }
     }
-
-
 }
